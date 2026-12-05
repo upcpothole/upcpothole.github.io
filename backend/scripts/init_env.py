@@ -19,7 +19,7 @@ from argon2 import PasswordHasher
 from dotenv import dotenv_values
 
 BACKEND_DIR = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_PASSWORD_FILE = BACKEND_DIR.parent / ".admin_password"
+DEFAULT_PASSWORD_FILE = BACKEND_DIR.parents[1] / ".admin_password" / "password.txt"
 DEFAULT_OUTPUT = BACKEND_DIR / ".env"
 EXAMPLE = BACKEND_DIR / ".env.example"
 
