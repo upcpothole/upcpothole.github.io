@@ -23,7 +23,7 @@ upcpothole.github.io/
 
 | Capa | Tecnología |
 |---|---|
-| Frontend | React 18, Vite, TypeScript, Tailwind 3, Leaflet + react-leaflet 4, sql.js |
+| Frontend | React 18, Vite, TypeScript, Tailwind 3, Leaflet + react-leaflet 4, react-leaflet-cluster, sql.js |
 | Backend | Python 3.13, FastAPI, SQLAlchemy 2, Pydantic v2, SQLite WAL |
 | Auth | JWT HS256 (admin único) + `X-API-Key` para ingesta |
 | Hash de contraseña | `argon2-cffi` |
@@ -105,4 +105,8 @@ Ver `backend/.env.example`. Los valores reales se generan en local y **nunca** s
   presenta problemas con `bcrypt>=4.1` en Python 3.13.
 - `react-leaflet@4` porque `react-leaflet@5` exige React 19.
 - Tailwind 3.4 para mantener `tailwind.config.js`.
+- `react-leaflet-cluster@2.1.0` publica CommonJS con doble `default`; `MapPanel` desenvuelve el
+  módulo para evitar el error "Element type is invalid" con Vite/Rollup.
+- `frontend/public/sql-wasm.wasm` queda listo para el importador `.db` del Paso 4; el mapa público
+  no lo carga.
 - El tamaño (`size_class`) es **aparente** (relativo al frame), no una medida en centímetros.
