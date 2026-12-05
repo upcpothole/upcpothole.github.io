@@ -205,6 +205,16 @@ export function DbImporter({ token, onUnauthorized, onImported }: DbImporterProp
             <Stat label="A importar" value={candidates.length} tone="text-brand-700" />
           </div>
 
+          {preview.syncedLocally > 0 ? (
+            <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-800">
+              <strong>{preview.syncedLocally}</strong> fila{preview.syncedLocally === 1 ? "" : "s"}{" "}
+              ya figura{preview.syncedLocally === 1 ? "" : "n"} con{" "}
+              <code className="rounded bg-white/70 px-1">web_sync_status=&apos;synced&apos;</code> en
+              esta base local (los duplicados ya guardados en el servidor se omitirán
+              automáticamente).
+            </div>
+          ) : null}
+
           {preview.withGps === 0 ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               <span className="font-semibold">Vista en seco.</span> Esta base no tiene eventos con

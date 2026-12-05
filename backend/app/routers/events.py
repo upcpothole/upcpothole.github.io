@@ -330,6 +330,31 @@ def delete_demo_data(
     return {"deleted": deleted}
 
 
+@router.delete("/{event_uuid}", status_code=status.HTTP_200_OK)
+def delete_event(
+    event_uuid: str,
+    db: Session = Depends(get_db),
+    admin: str = Depends(require_admin),
+) -> dict:
+    event = db.scalar(select(PotholeEvent).where(PotholeEvent.event_uuid == event_uuid))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evento no encontrado")
+    origin = event.origin
+    session_id = event.session_id
+    db.delete(event)
+    db.commit()
+    log_action(
+        db,
+        actor=admin,
+        action="delete_event",
+        entity="pothole_event",
+        entity_id=event_uuid,
+        details={"origin": origin, "session_id": session_id},
+        commit=True,
+    )
+    return {"deleted": True, "event_uuid": event_uuid}
+
+
 @router.get("/{event_uuid}", response_model=EventOut)
 def get_event(
     event_uuid: str,

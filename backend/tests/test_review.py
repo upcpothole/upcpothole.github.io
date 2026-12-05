@@ -107,3 +107,24 @@ def test_delete_demo_requires_flag(client, admin_headers):
     # En tests ENABLE_DEMO_SEED=true; la ruta debe funcionar.
     assert response.status_code == 200
     assert response.json()["deleted"] == 0
+
+
+def test_delete_single_event_requires_admin_and_audits(client, admin_headers):
+    _create(client, event_uuid="delete-me-01")
+
+    unauth = client.delete("/api/v1/events/delete-me-01")
+    assert unauth.status_code == 401
+
+    deleted = client.delete("/api/v1/events/delete-me-01", headers=admin_headers)
+    assert deleted.status_code == 200
+    assert deleted.json() == {"deleted": True, "event_uuid": "delete-me-01"}
+
+    assert client.get("/api/v1/events/delete-me-01", headers=admin_headers).status_code == 404
+    assert client.delete("/api/v1/events/delete-me-01", headers=admin_headers).status_code == 404
+
+    db = SessionLocal()
+    try:
+        actions = db.scalars(select(AuditLog.action)).all()
+        assert "delete_event" in actions
+    finally:
+        db.close()

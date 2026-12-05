@@ -63,10 +63,15 @@ ctx.onmessage = async (event) => {
     let withGps = 0;
     let withoutGps = 0;
     let invalid = 0;
+    let syncedLocally = 0;
     const errors: ImportError[] = [];
     const candidates: Record<string, unknown>[] = [];
 
     for (const row of rows) {
+      if (text(row.web_sync_status).trim() === "synced") {
+        syncedLocally += 1;
+      }
+
       const uuid = text(row.event_uuid).trim();
       if (!UUID_RE.test(uuid)) {
         invalid += 1;
@@ -122,10 +127,26 @@ ctx.onmessage = async (event) => {
       const confidence = Math.max(0, Math.min(1, confidenceRaw));
       const speed = numberOrNull(row.speed_kmh);
       const dateKey = createdAt.slice(0, 10);
-      const sessionId = `legacy-session-${dateKey || "unknown"}`.slice(0, 64);
+      const rawSession = text(row.session_id).trim();
+      const sessionId = (rawSession || `legacy-session-${dateKey || "unknown"}`).slice(0, 64);
+
+      const rawGpsSource = text(row.gps_source).trim();
+      const gpsSource =
+        rawGpsSource === "gps" || rawGpsSource === "interpolated" ? rawGpsSource : "gps";
+
+      const rawSpeedSource = text(row.speed_source).trim();
+      const speedSource =
+        rawSpeedSource === "gps" || rawSpeedSource === "obd" || rawSpeedSource === "none"
+          ? rawSpeedSource
+          : speed !== null
+            ? "gps"
+            : "none";
+
+      const firstSeen = text(row.first_seen_at_utc).trim();
+      const lastSeen = text(row.last_seen_at_utc).trim();
 
       candidates.push({
-        schema_version: 0,
+        schema_version: intOrNull(row.schema_version) ?? 0,
         event_uuid: uuid,
         created_at_utc: createdAt,
         session_id: sessionId,
@@ -136,28 +157,28 @@ ctx.onmessage = async (event) => {
         y1,
         x2,
         y2,
-        frame_width: null,
-        frame_height: null,
+        frame_width: intOrNull(row.frame_width),
+        frame_height: intOrNull(row.frame_height),
         bbox_area_ratio: numberOrNull(row.bbox_area_ratio),
         source_name: text(row.source_name).trim() || "unknown",
         frame_index: intOrNull(row.frame_index),
         latitude,
         longitude,
-        gps_fix_type: null,
-        gps_accuracy_m: null,
-        gps_age_ms: null,
-        gps_source: "gps",
+        gps_fix_type: intOrNull(row.gps_fix_type),
+        gps_accuracy_m: numberOrNull(row.gps_accuracy_m),
+        gps_age_ms: intOrNull(row.gps_age_ms),
+        gps_source: gpsSource,
         speed_kmh: speed,
-        speed_source: speed !== null ? "gps" : "none",
-        device_id: "rpi5-01",
-        model_name: null,
-        model_version: null,
-        conf_threshold: null,
-        iou_threshold: null,
-        first_seen_at_utc: null,
-        last_seen_at_utc: null,
-        frame_count: null,
-        detection_count: null,
+        speed_source: speedSource,
+        device_id: text(row.device_id).trim() || "rpi5-01",
+        model_name: text(row.model_name).trim() || null,
+        model_version: text(row.model_version).trim() || null,
+        conf_threshold: numberOrNull(row.conf_threshold),
+        iou_threshold: numberOrNull(row.iou_threshold),
+        first_seen_at_utc: firstSeen && hasOffset(firstSeen) ? firstSeen : null,
+        last_seen_at_utc: lastSeen && hasOffset(lastSeen) ? lastSeen : null,
+        frame_count: intOrNull(row.frame_count),
+        detection_count: intOrNull(row.detection_count),
       });
     }
 
@@ -170,6 +191,7 @@ ctx.onmessage = async (event) => {
       withGps,
       withoutGps,
       invalid,
+      syncedLocally,
       events: candidates,
       errors: errors.slice(0, 20),
     });

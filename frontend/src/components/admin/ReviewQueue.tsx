@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError, fetchEvents, reviewEvent } from "../../lib/api";
+import { ApiError, deleteEvent, fetchEvents, reviewEvent } from "../../lib/api";
 import {
   confidencePct,
   formatLima,
@@ -11,6 +11,27 @@ import {
 } from "../../lib/format";
 import type { PotholeEvent, ReviewStatus } from "../../types";
 import { StatusBadge } from "../StatusBadge";
+
+const NEARBY_THRESHOLD_M = 5;
+const CLOCK_SKEW_THRESHOLD_MIN = 5;
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const r = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function clockSkewMinutes(createdIso: string, receivedIso: string): number | null {
+  const c = Date.parse(createdIso);
+  const r = Date.parse(receivedIso);
+  if (Number.isNaN(c) || Number.isNaN(r)) return null;
+  return Math.round((r - c) / 60000);
+}
 
 const STATUS_TABS: { value: ReviewStatus | "all"; label: string }[] = [
   { value: "unreviewed", label: "Sin revisar" },
@@ -102,6 +123,41 @@ export function ReviewQueue({
     });
   }, [events, statusFilter, query]);
 
+  const nearbyMap = useMemo(() => {
+    const active = events.filter(
+      (e) =>
+        e.latitude !== null &&
+        e.longitude !== null &&
+        (e.review_status === "unreviewed" || e.review_status === "confirmed"),
+    );
+    const map = new Map<string, { uuid: string; meters: number; otherSession: boolean }>();
+    for (const current of active) {
+      let best: { uuid: string; meters: number; otherSession: boolean } | null = null;
+      for (const other of active) {
+        if (other.event_uuid === current.event_uuid) continue;
+        const meters = haversineMeters(
+          current.latitude!,
+          current.longitude!,
+          other.latitude!,
+          other.longitude!,
+        );
+        if (meters >= NEARBY_THRESHOLD_M) continue;
+        const otherSession =
+          Boolean(current.session_id && other.session_id) &&
+          current.session_id !== other.session_id;
+        if (
+          !best ||
+          (otherSession && !best.otherSession) ||
+          (otherSession === best.otherSession && meters < best.meters)
+        ) {
+          best = { uuid: other.event_uuid, meters, otherSession };
+        }
+      }
+      if (best) map.set(current.event_uuid, best);
+    }
+    return map;
+  }, [events]);
+
   async function apply(
     event: PotholeEvent,
     nextStatus: ReviewStatus,
@@ -126,6 +182,27 @@ export function ReviewQueue({
         ...current,
         [updated.event_uuid]: updated.review_notes ?? "",
       }));
+      onDataChanged?.();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setSavingUuid(null);
+    }
+  }
+
+  async function remove(event: PotholeEvent): Promise<void> {
+    if (
+      !window.confirm(
+        `¿Eliminar definitivamente el evento ${event.event_uuid}? Esta acción queda auditada y no se puede deshacer.`,
+      )
+    ) {
+      return;
+    }
+    setSavingUuid(event.event_uuid);
+    setError(null);
+    try {
+      await deleteEvent(event.event_uuid, token);
+      setEvents((current) => current.filter((item) => item.event_uuid !== event.event_uuid));
       onDataChanged?.();
     } catch (err) {
       handleError(err);
@@ -202,6 +279,11 @@ export function ReviewQueue({
 
           {filtered.map((event) => {
             const saving = savingUuid === event.event_uuid;
+            const nearby = nearbyMap.get(event.event_uuid);
+            const skewMin = clockSkewMinutes(event.created_at_utc, event.received_at_utc);
+            const hasClockSkew =
+              skewMin !== null && Math.abs(skewMin) > CLOCK_SKEW_THRESHOLD_MIN;
+
             return (
               <article key={event.event_uuid} className="card p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -212,15 +294,36 @@ export function ReviewQueue({
                     <p className="text-xs text-slate-500">
                       {originLabel(event.origin)} · {event.device_id ?? "sin device_id"} ·{" "}
                       <span title={utcTitle(event.created_at_utc)}>
-                        {formatLima(event.created_at_utc)}
+                        detectado {formatLima(event.created_at_utc)}
+                      </span>{" "}
+                      ·{" "}
+                      <span title={utcTitle(event.received_at_utc)}>
+                        recibido {formatLima(event.received_at_utc)}
                       </span>
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={event.review_status} />
                     {event.has_missed_pothole ? (
                       <span className="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">
                         Falso negativo
+                      </span>
+                    ) : null}
+                    {hasClockSkew ? (
+                      <span
+                        className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200"
+                        title="Diferencia entre hora de detección en la RPi y recepción en el servidor (sync offline o deriva de reloj)"
+                      >
+                        Sync/reloj {skewMin > 0 ? `+${skewMin}` : skewMin} min
+                      </span>
+                    ) : null}
+                    {nearby ? (
+                      <span
+                        className="rounded-full bg-sky-50 px-2 py-1 text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200"
+                        title="Aviso informativo (no se descarta ni oculta ningún evento)"
+                      >
+                        Cercano a {nearby.uuid} ({nearby.meters.toFixed(1)} m
+                        {nearby.otherSession ? " · otra sesión" : ""})
                       </span>
                     ) : null}
                   </div>
@@ -356,6 +459,15 @@ export function ReviewQueue({
                     disabled={saving}
                   >
                     Guardar nota
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    onClick={() => void remove(event)}
+                    disabled={saving}
+                    title="Elimina definitivamente este evento (ej. pruebas de conectividad)"
+                  >
+                    Eliminar
                   </button>
                   {saving ? <span className="text-xs text-slate-500">Guardando…</span> : null}
                 </div>

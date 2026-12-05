@@ -11,6 +11,7 @@ export interface DbParseResult {
   withGps: number;
   withoutGps: number;
   invalid: number;
+  syncedLocally: number;
   events: Record<string, unknown>[];
   errors: DbImportError[];
 }
@@ -58,6 +59,7 @@ export function parseDbFile(file: File): Promise<DbParseResult> {
         withGps: data.withGps,
         withoutGps: data.withoutGps,
         invalid: data.invalid,
+        syncedLocally: data.syncedLocally ?? 0,
         events: data.events,
         errors: data.errors,
       });

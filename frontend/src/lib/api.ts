@@ -193,6 +193,13 @@ export function deleteDemoData(token: string): Promise<{ deleted: number }> {
   return request("/events/demo", { method: "DELETE" }, token);
 }
 
+export function deleteEvent(
+  eventUuid: string,
+  token: string,
+): Promise<{ deleted: boolean; event_uuid: string }> {
+  return request(`/events/${encodeURIComponent(eventUuid)}`, { method: "DELETE" }, token);
+}
+
 export async function downloadRetraining(
   format: "csv" | "json",
   token: string,
