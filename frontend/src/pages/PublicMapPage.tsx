@@ -88,6 +88,14 @@ export default function PublicMapPage() {
     () => filtered.filter((event) => isTodayLima(event.created_at_utc)).length,
     [filtered],
   );
+  const speedStats = useMemo(() => {
+    const speeds = filtered
+      .map((event) => event.speed_clean_kmh ?? event.speed_kmh)
+      .filter((value): value is number => value !== null && Number.isFinite(value));
+    if (speeds.length === 0) return { avg: null, max: null };
+    const sum = speeds.reduce((acc, value) => acc + value, 0);
+    return { avg: sum / speeds.length, max: Math.max(...speeds) };
+  }, [filtered]);
   const latest = filtered[0] ?? null;
 
   function handleLocate(event: PotholeEvent) {
@@ -141,7 +149,13 @@ export default function PublicMapPage() {
           </div>
         ) : null}
 
-        <KpiCards count={filtered.length} todayCount={todayCount} latest={latest} />
+        <KpiCards
+          count={filtered.length}
+          todayCount={todayCount}
+          latest={latest}
+          avgSpeedKmh={speedStats.avg}
+          maxSpeedKmh={speedStats.max}
+        />
 
         <section ref={mapSectionRef} className="card mt-4 overflow-hidden">
           <div className="border-b border-slate-200/80 p-4 sm:p-5">

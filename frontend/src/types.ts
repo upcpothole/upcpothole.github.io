@@ -39,6 +39,9 @@ export interface PotholeEvent {
   gps_source: string;
   speed_kmh: number | null;
   speed_source: string;
+  speed_clean_kmh: number | null;
+  speed_anomaly: boolean;
+  speed_anomaly_reason: string | null;
   model_name: string | null;
   model_version: string | null;
   conf_threshold: number | null;
@@ -63,6 +66,9 @@ export interface Stats {
   with_gps: number;
   without_gps: number;
   avg_confidence: number | null;
+  avg_speed_kmh?: number | null;
+  max_speed_kmh?: number | null;
+  speed_anomalies_count?: number;
   last_30_days: number;
   last_24_hours: number;
   latest_event_at: string | null;

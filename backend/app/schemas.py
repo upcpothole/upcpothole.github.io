@@ -223,6 +223,9 @@ class EventOut(BaseModel):
     gps_source: str
     speed_kmh: float | None = None
     speed_source: str
+    speed_clean_kmh: float | None = None
+    speed_anomaly: bool = False
+    speed_anomaly_reason: str | None = None
     model_name: str | None = None
     model_version: str | None = None
     conf_threshold: float | None = None

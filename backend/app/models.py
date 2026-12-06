@@ -57,6 +57,9 @@ class PotholeEvent(Base):
     gps_source: Mapped[str] = mapped_column(String(20), nullable=False, default="none")
     speed_kmh: Mapped[float | None] = mapped_column(Float)
     speed_source: Mapped[str] = mapped_column(String(20), nullable=False, default="none")
+    speed_clean_kmh: Mapped[float | None] = mapped_column(Float)
+    speed_anomaly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    speed_anomaly_reason: Mapped[str | None] = mapped_column(String(32))
 
     model_name: Mapped[str | None] = mapped_column(String(64))
     model_version: Mapped[str | None] = mapped_column(String(64))

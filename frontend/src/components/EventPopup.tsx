@@ -42,7 +42,18 @@ export function EventPopup({ event }: { event: PotholeEvent }) {
         <div>
           <dt className="text-slate-500">Velocidad</dt>
           <dd className="font-semibold text-slate-900">
-            {event.speed_kmh !== null ? `${event.speed_kmh.toFixed(0)} km/h` : "—"}
+            {(() => {
+              const displaySpeed = event.speed_clean_kmh ?? event.speed_kmh;
+              return displaySpeed !== null ? `${displaySpeed.toFixed(1)} km/h` : "—";
+            })()}
+            {event.speed_anomaly ? (
+              <span
+                className="ml-1.5 inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200"
+                title={`Valor crudo GPS: ${event.speed_kmh !== null ? `${event.speed_kmh.toFixed(1)} km/h` : "—"} (corregido por salto de señal)`}
+              >
+                ⚠️ Pico GPS filtrado
+              </span>
+            ) : null}
           </dd>
         </div>
         <div>

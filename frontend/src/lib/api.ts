@@ -200,6 +200,12 @@ export function deleteEvent(
   return request(`/events/${encodeURIComponent(eventUuid)}`, { method: "DELETE" }, token);
 }
 
+export function recalculateSpeeds(
+  token: string,
+): Promise<{ processed: number; anomalies_found: number }> {
+  return request("/admin/recalculate-speeds", { method: "POST" }, token);
+}
+
 export async function downloadRetraining(
   format: "csv" | "json",
   token: string,

@@ -59,6 +59,7 @@ export function ReviewQueue({
   const [error, setError] = useState<string | null>(null);
   const [savingUuid, setSavingUuid] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | "all">("unreviewed");
+  const [onlySpeedAnomalies, setOnlySpeedAnomalies] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
@@ -114,6 +115,7 @@ export function ReviewQueue({
     const needle = query.trim().toLowerCase();
     return events.filter((event) => {
       if (statusFilter !== "all" && event.review_status !== statusFilter) return false;
+      if (onlySpeedAnomalies && !event.speed_anomaly) return false;
       if (!needle) return true;
       return [event.event_uuid, event.source_name, event.device_id, event.session_id]
         .filter(Boolean)
@@ -121,7 +123,7 @@ export function ReviewQueue({
         .toLowerCase()
         .includes(needle);
     });
-  }, [events, statusFilter, query]);
+  }, [events, statusFilter, onlySpeedAnomalies, query]);
 
   const nearbyMap = useMemo(() => {
     const active = events.filter(
@@ -243,16 +245,27 @@ export function ReviewQueue({
           ))}
         </div>
 
-        <label className="mt-3 block max-w-sm">
-          <span className="label">Buscar por ID, fuente, device o sesión</span>
-          <input
-            className="input"
-            type="search"
-            placeholder="demo-0001"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="block max-w-sm flex-1">
+            <span className="label">Buscar por ID, fuente, device o sesión</span>
+            <input
+              className="input"
+              type="search"
+              placeholder="demo-0001"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              checked={onlySpeedAnomalies}
+              onChange={(event) => setOnlySpeedAnomalies(event.target.checked)}
+            />
+            Solo anomalías GPS ({events.filter((e) => e.speed_anomaly).length})
+          </label>
+        </div>
       </section>
 
       {error ? (
@@ -345,7 +358,18 @@ export function ReviewQueue({
                   <div>
                     <dt className="text-slate-500">Velocidad</dt>
                     <dd className="font-semibold text-slate-900">
-                      {event.speed_kmh !== null ? `${event.speed_kmh.toFixed(0)} km/h` : "—"}
+                      {(() => {
+                        const displaySpeed = event.speed_clean_kmh ?? event.speed_kmh;
+                        return displaySpeed !== null ? `${displaySpeed.toFixed(1)} km/h` : "—";
+                      })()}
+                      {event.speed_anomaly ? (
+                        <span
+                          className="ml-1.5 inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200"
+                          title={`Valor crudo GPS: ${event.speed_kmh !== null ? `${event.speed_kmh.toFixed(1)} km/h` : "—"} (${event.speed_anomaly_reason ?? "salto de señal"})`}
+                        >
+                          ⚠️ Pico GPS
+                        </span>
+                      ) : null}
                     </dd>
                   </div>
                   <div>

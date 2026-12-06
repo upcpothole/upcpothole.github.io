@@ -62,7 +62,15 @@ async def limit_body_size(request: Request, call_next):
 
 
 api_prefix = "/api/v1"
-for router in (health.router, auth.router, events.router, suggestions.router, stats.router, exports.router):
+for router in (
+    health.router,
+    auth.router,
+    events.router,
+    events.admin_router,
+    suggestions.router,
+    stats.router,
+    exports.router,
+):
     app.include_router(router, prefix=api_prefix)
 
 

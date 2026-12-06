@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pathlib
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -57,8 +57,28 @@ def get_db():
         db.close()
 
 
+def _ensure_speed_columns() -> None:
+    """Añade columnas de filtro de velocidad si la DB ya existía antes del cambio."""
+    inspector = inspect(engine)
+    if not inspector.has_table("pothole_events"):
+        return
+    existing = {col["name"] for col in inspector.get_columns("pothole_events")}
+    migrations = {
+        "speed_clean_kmh": "ALTER TABLE pothole_events ADD COLUMN speed_clean_kmh FLOAT",
+        "speed_anomaly": "ALTER TABLE pothole_events ADD COLUMN speed_anomaly BOOLEAN NOT NULL DEFAULT 0",
+        "speed_anomaly_reason": "ALTER TABLE pothole_events ADD COLUMN speed_anomaly_reason VARCHAR(32)",
+    }
+    missing = [sql for col, sql in migrations.items() if col not in existing]
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for sql in missing:
+            conn.execute(text(sql))
+
+
 def create_all() -> None:
     # Importa los modelos para registrarlos en Base.metadata.
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _ensure_speed_columns()

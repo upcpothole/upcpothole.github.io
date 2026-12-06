@@ -6,6 +6,7 @@ import {
   deleteDemoData,
   downloadGeojson,
   downloadRetraining,
+  recalculateSpeeds,
 } from "../../lib/api";
 
 const DEMO_TOOLS_ENABLED = import.meta.env.VITE_ENABLE_DEMO_TOOLS === "true";
@@ -86,6 +87,23 @@ export function AdminTools({ token, onUnauthorized, onDataChanged }: AdminToolsP
       handleError(err, "No se pudo crear el reporte manual");
     } finally {
       setReporting(false);
+    }
+  }
+
+  async function handleRecalculateSpeeds() {
+    setBusy("speeds");
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await recalculateSpeeds(token);
+      setMessage(
+        `Velocidades GPS recalculadas: ${res.processed} eventos procesados, ${res.anomalies_found} picos filtrados.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      handleError(err, "No se pudieron recalcular las velocidades");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -219,6 +237,24 @@ export function AdminTools({ token, onUnauthorized, onDataChanged }: AdminToolsP
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="card p-4 sm:p-5">
+        <h2 className="text-base font-semibold text-slate-900">Mantenimiento de datos GPS</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Reprocesa todos los eventos almacenados para detectar picos de velocidad por{" "}
+          <em>multipath</em> sin alterar el valor crudo <code>speed_kmh</code>.
+        </p>
+        <div className="mt-3">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => void handleRecalculateSpeeds()}
+            disabled={busy !== null}
+          >
+            {busy === "speeds" ? "Recalculando…" : "Recalcular velocidades GPS"}
+          </button>
+        </div>
       </section>
 
       <section className="card p-4 sm:p-5">

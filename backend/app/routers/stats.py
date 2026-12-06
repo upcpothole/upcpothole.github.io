@@ -47,6 +47,15 @@ def stats(db: Session = Depends(get_db)) -> dict:
         or 0
     )
     latest = db.scalar(select(func.max(PotholeEvent.created_at_utc)))
+    clean_speed_expr = func.coalesce(PotholeEvent.speed_clean_kmh, PotholeEvent.speed_kmh)
+    avg_speed = db.scalar(select(func.avg(clean_speed_expr)))
+    max_speed = db.scalar(select(func.max(clean_speed_expr)))
+    speed_anomalies_count = int(
+        db.scalar(
+            select(func.count(PotholeEvent.id)).where(PotholeEvent.speed_anomaly.is_(True))
+        )
+        or 0
+    )
 
     return {
         "total": total,
@@ -54,6 +63,9 @@ def stats(db: Session = Depends(get_db)) -> dict:
         "with_gps": with_gps,
         "without_gps": total - with_gps,
         "avg_confidence": round(float(avg_confidence), 4) if avg_confidence is not None else None,
+        "avg_speed_kmh": round(float(avg_speed), 1) if avg_speed is not None else None,
+        "max_speed_kmh": round(float(max_speed), 1) if max_speed is not None else None,
+        "speed_anomalies_count": speed_anomalies_count,
         "last_30_days": last_30_days,
         "last_24_hours": last_24_hours,
         "latest_event_at": latest,

@@ -101,7 +101,18 @@ export function EventTable({
                       {formatLima(event.created_at_utc)}
                     </td>
                     <td className="px-3 py-3 text-slate-600">
-                      {event.speed_kmh !== null ? `${event.speed_kmh.toFixed(0)} km/h` : "—"}
+                      {(() => {
+                        const displaySpeed = event.speed_clean_kmh ?? event.speed_kmh;
+                        return displaySpeed !== null ? `${displaySpeed.toFixed(1)} km/h` : "—";
+                      })()}
+                      {event.speed_anomaly ? (
+                        <span
+                          className="ml-1.5 inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                          title={`Valor crudo GPS: ${event.speed_kmh !== null ? `${event.speed_kmh.toFixed(1)} km/h` : "—"} (corregido por salto de señal)`}
+                        >
+                          ⚠️ Pico GPS
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1">
@@ -147,7 +158,19 @@ export function EventTable({
                   <span>Confianza: {confidencePct(event.confidence)}</span>
                   <span>Tamaño: {sizeLabel(event.size_class)}</span>
                   <span>
-                    Velocidad: {event.speed_kmh !== null ? `${event.speed_kmh.toFixed(0)} km/h` : "—"}
+                    Velocidad:{" "}
+                    {(() => {
+                      const displaySpeed = event.speed_clean_kmh ?? event.speed_kmh;
+                      return displaySpeed !== null ? `${displaySpeed.toFixed(1)} km/h` : "—";
+                    })()}
+                    {event.speed_anomaly ? (
+                      <span
+                        className="ml-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                        title={`Valor crudo GPS: ${event.speed_kmh !== null ? `${event.speed_kmh.toFixed(1)} km/h` : "—"} (corregido por salto de señal)`}
+                      >
+                        ⚠️ Pico GPS
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1">

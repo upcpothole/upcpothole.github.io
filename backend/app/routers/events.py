@@ -31,8 +31,10 @@ from app.services.events import (
     suggestion_counts,
     utc_now,
 )
+from app.services.speed_filter import filter_recent_context, recalculate_all_speeds
 
 router = APIRouter(prefix="/events", tags=["events"])
+admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
 SizeClass = Literal["small", "medium", "large", "very_large", "unknown"]
 ReviewStatus = Literal["unreviewed", "confirmed", "false_positive", "repaired"]
@@ -62,6 +64,8 @@ def ingest_event(
     event = create_event_from_payload(payload, origin="rpi_live")
     db.add(event)
     try:
+        db.flush()
+        filter_recent_context(db, [event])
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -162,8 +166,9 @@ def import_batch(
         ).all()
     )
     now = utc_now()
+    created_events: list[PotholeEvent] = []
 
-    for item in payload.events:
+    for item in sorted(payload.events, key=lambda ev: ev.created_at_utc):
         if item.latitude is None or item.longitude is None:
             skipped_no_gps += 1
             seen.add(item.event_uuid)
@@ -173,15 +178,15 @@ def import_batch(
             continue
         try:
             with db.begin_nested():
-                db.add(
-                    create_event_from_payload(
-                        item,
-                        origin="db_import",
-                        review_status="unreviewed",
-                        received_at_utc=now,
-                    )
+                ev = create_event_from_payload(
+                    item,
+                    origin="db_import",
+                    review_status="unreviewed",
+                    received_at_utc=now,
                 )
+                db.add(ev)
                 db.flush()
+            created_events.append(ev)
             inserted += 1
             seen.add(item.event_uuid)
         except IntegrityError:
@@ -190,6 +195,8 @@ def import_batch(
         except Exception as exc:  # pragma: no cover - defensivo
             errors.append({"event_uuid": item.event_uuid, "reason": str(exc)})
 
+    if created_events:
+        filter_recent_context(db, created_events)
     db.commit()
     log_action(
         db,
@@ -366,3 +373,20 @@ def get_event(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evento no encontrado")
     counts = suggestion_counts(db, [event.event_uuid])
     return event_to_out(event, counts.get(event.event_uuid))
+
+
+@admin_router.post("/recalculate-speeds", status_code=status.HTTP_200_OK)
+def recalculate_speeds(
+    db: Session = Depends(get_db),
+    admin: str = Depends(require_admin),
+) -> dict:
+    processed, anomalies_found = recalculate_all_speeds(db)
+    log_action(
+        db,
+        actor=admin,
+        action="recalculate_speeds",
+        entity="pothole_events",
+        details={"processed": processed, "anomalies_found": anomalies_found},
+        commit=True,
+    )
+    return {"processed": processed, "anomalies_found": anomalies_found}
