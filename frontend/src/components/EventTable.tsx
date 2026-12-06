@@ -72,9 +72,14 @@ export function EventTable({
                 {events.map((event) => (
                   <tr key={event.event_uuid} className="transition hover:bg-slate-50/70">
                     <td className="px-4 py-3 font-medium text-slate-900 sm:px-5">
-                      <span className="block max-w-[170px] truncate" title={event.event_uuid}>
-                        {event.event_uuid}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                          #{event.id}
+                        </span>
+                        <span className="font-mono text-xs" title={event.event_uuid}>
+                          {event.event_uuid}
+                        </span>
+                      </div>
                       {event.bbox_anomaly ? (
                         <span
                           className="mt-1 inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
@@ -124,10 +129,15 @@ export function EventTable({
               <li key={event.event_uuid} className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {event.event_uuid}
-                    </p>
-                    <p className="text-xs text-slate-500" title={utcTitle(event.created_at_utc)}>
+                    <div className="flex items-center gap-1.5">
+                      <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                        #{event.id}
+                      </span>
+                      <p className="truncate font-mono text-xs font-semibold text-slate-900" title={event.event_uuid}>
+                        {event.event_uuid}
+                      </p>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500" title={utcTitle(event.created_at_utc)}>
                       {formatLima(event.created_at_utc)}
                     </p>
                   </div>

@@ -15,10 +15,15 @@ export function EventPopup({ event }: { event: PotholeEvent }) {
     <div className="max-h-[260px] w-[290px] max-w-full overflow-y-auto overscroll-contain pr-1 text-slate-700 sm:max-h-[320px] lg:max-h-[400px]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900" title={event.event_uuid}>
-            {event.event_uuid}
-          </p>
-          <p className="text-[11px] text-slate-500">
+          <div className="flex items-center gap-1.5">
+            <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+              #{event.id}
+            </span>
+            <p className="truncate font-mono text-xs font-semibold text-slate-900" title={event.event_uuid}>
+              {event.event_uuid}
+            </p>
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-500">
             {originLabel(event.origin)} · {event.device_id ?? "sin device_id"}
           </p>
         </div>

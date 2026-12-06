@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectionBadge } from "../components/ConnectionBadge";
 import { EventTable } from "../components/EventTable";
 import { Filters } from "../components/Filters";
@@ -32,6 +32,7 @@ export default function PublicMapPage() {
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [focus, setFocus] = useState<MapFocus | null>(null);
+  const mapSectionRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -67,7 +68,13 @@ export default function PublicMapPage() {
       if (filters.size !== "all" && event.size_class !== filters.size) return false;
       if (event.confidence < filters.minConfidence) return false;
       if (query) {
-        const haystack = [event.event_uuid, event.source_name, event.device_id]
+        const haystack = [
+          `#${event.id}`,
+          String(event.id),
+          event.event_uuid,
+          event.source_name,
+          event.device_id,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -88,9 +95,11 @@ export default function PublicMapPage() {
     setFocus({
       lat: event.latitude,
       lon: event.longitude,
-      zoom: 16,
+      zoom: 18,
+      eventUuid: event.event_uuid,
       nonce: Date.now(),
     });
+    mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleReset() {
@@ -134,7 +143,7 @@ export default function PublicMapPage() {
 
         <KpiCards count={filtered.length} todayCount={todayCount} latest={latest} />
 
-        <section className="card mt-4 overflow-hidden">
+        <section ref={mapSectionRef} className="card mt-4 overflow-hidden">
           <div className="border-b border-slate-200/80 p-4 sm:p-5">
             <Filters
               filters={filters}

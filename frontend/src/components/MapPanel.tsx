@@ -25,6 +25,7 @@ export interface MapFocus {
   lat: number;
   lon: number;
   zoom?: number;
+  eventUuid?: string;
   nonce: number;
 }
 
@@ -70,13 +71,43 @@ function FitBounds({ events }: { events: PotholeEvent[] }) {
   return null;
 }
 
-function FocusController({ focus }: { focus: MapFocus | null }) {
+function FocusController({
+  focus,
+  markersRef,
+}: {
+  focus: MapFocus | null;
+  markersRef: React.MutableRefObject<Record<string, L.Marker>>;
+}) {
   const map = useMap();
 
   useEffect(() => {
     if (!focus) return;
-    map.flyTo([focus.lat, focus.lon], focus.zoom ?? 16, { duration: 0.8 });
-  }, [focus, map]);
+    const targetZoom = focus.zoom ?? 18;
+    const targetUuid = focus.eventUuid;
+
+    const openTargetPopup = () => {
+      if (!targetUuid) return;
+      const marker = markersRef.current[targetUuid];
+      if (marker) {
+        marker.openPopup();
+      }
+    };
+
+    if (targetUuid) {
+      map.once("moveend", openTargetPopup);
+    }
+    map.flyTo([focus.lat, focus.lon], targetZoom, { duration: 0.7 });
+
+    const fallbackTimer = targetUuid ? window.setTimeout(openTargetPopup, 850) : null;
+    return () => {
+      if (targetUuid) {
+        map.off("moveend", openTargetPopup);
+      }
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer);
+      }
+    };
+  }, [focus, map, markersRef]);
 
   return null;
 }
@@ -88,6 +119,7 @@ export function MapPanel({
   events: PotholeEvent[];
   focus: MapFocus | null;
 }) {
+  const markersRef = useRef<Record<string, L.Marker>>({});
   const located = events.filter(
     (event) => event.latitude !== null && event.longitude !== null,
   );
@@ -97,6 +129,7 @@ export function MapPanel({
       <MapContainer
         center={LIMA_CENTER}
         zoom={12}
+        maxZoom={19}
         scrollWheelZoom
         className="h-[340px] w-full sm:h-[440px] lg:h-[540px]"
       >
@@ -105,12 +138,15 @@ export function MapPanel({
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              maxZoom={19}
             />
           </LayersControl.BaseLayer>
           <LayersControl.BaseLayer name="Satélite (Esri)">
             <TileLayer
               attribution="Tiles &copy; Esri"
               url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              maxZoom={19}
+              maxNativeZoom={18}
             />
           </LayersControl.BaseLayer>
         </LayersControl>
@@ -119,10 +155,18 @@ export function MapPanel({
           chunkedLoading
           showCoverageOnHover={false}
           spiderfyOnMaxZoom
+          disableClusteringAtZoom={18}
         >
           {located.map((event) => (
             <Marker
               key={event.event_uuid}
+              ref={(instance) => {
+                if (instance) {
+                  markersRef.current[event.event_uuid] = instance;
+                } else {
+                  delete markersRef.current[event.event_uuid];
+                }
+              }}
               position={[event.latitude as number, event.longitude as number]}
               icon={markerIcon(event.review_status)}
             >
@@ -134,7 +178,7 @@ export function MapPanel({
         </MarkerClusterGroup>
 
         <FitBounds events={located} />
-        <FocusController focus={focus} />
+        <FocusController focus={focus} markersRef={markersRef} />
       </MapContainer>
 
       <div className="pointer-events-none absolute bottom-3 left-3 z-[1100] rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm">
