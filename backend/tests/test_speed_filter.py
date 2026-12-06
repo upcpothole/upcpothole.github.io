@@ -109,3 +109,19 @@ def test_admin_recalculate_speeds_endpoint(client, admin_headers):
     resp = client.post("/api/v1/admin/recalculate-speeds", headers=admin_headers)
     assert resp.status_code == 200
     assert resp.json() == {"processed": 3, "anomalies_found": 1}
+
+
+def test_motorcycle_acceleration_and_braking_not_flagged(client):
+    # Aceleración (12 -> 36 km/h en 3 s = 8 km/h/s) y frenada (36 -> 12 en 2.5 s = 9.6 km/h/s)
+    # son normales en moto (<= 12 km/h/s) y no deben marcarse como anomalía.
+    for uuid_val, sec, spd in (("moto-acc-01", 0.0, 12.0), ("moto-acc-02", 3.0, 36.0)):
+        r = client.post(
+            "/api/v1/events",
+            json=make_event(event_uuid=uuid_val, created_at_utc=_ts(sec), speed_kmh=spd),
+            headers=API_KEY,
+        )
+        assert r.status_code == 201
+
+    ev2 = client.get("/api/v1/events/moto-acc-02").json()
+    assert ev2["speed_anomaly"] is False
+    assert ev2["speed_clean_kmh"] == 36.0

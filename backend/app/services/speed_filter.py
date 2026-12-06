@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.models import PotholeEvent
 
 GPS_SPIKE_WINDOW_SEC = 10.0
-GPS_SPIKE_DELTA_KMH = 18.0
+GPS_SPIKE_DELTA_KMH = 20.0
+GPS_ACCEL_MAX_KMH_PER_SEC = 12.0
 GPS_MAX_VALID_KMH = 140.0
 GPS_SINGLE_NEIGHBOR_MAX_SEC = 4.0
 
@@ -101,17 +102,29 @@ def apply_speed_filter(events: Sequence[PotholeEvent]) -> int:
                         ts_j > ts_i and abs(v - window_med) <= GPS_SPIKE_DELTA_KMH
                         for _, ts_j, v in neighbors
                     )
-                    ev_i.speed_anomaly = True
-                    ev_i.speed_anomaly_reason = (
-                        "isolated_spike" if (has_before and has_after) else "accel_jump"
-                    )
-                    ev_i.speed_clean_kmh = round(neighbors_med, 1)
-                    anomalies_found += 1
-                    continue
+                    if has_before and has_after:
+                        ev_i.speed_anomaly = True
+                        ev_i.speed_anomaly_reason = "isolated_spike"
+                        ev_i.speed_clean_kmh = round(neighbors_med, 1)
+                        anomalies_found += 1
+                        continue
+                    dt_nearest, _, v_nearest = min(neighbors, key=lambda item: item[0])
+                    rate = abs(raw - v_nearest) / max(dt_nearest, 0.5)
+                    if rate > GPS_ACCEL_MAX_KMH_PER_SEC:
+                        ev_i.speed_anomaly = True
+                        ev_i.speed_anomaly_reason = "accel_jump"
+                        ev_i.speed_clean_kmh = round(neighbors_med, 1)
+                        anomalies_found += 1
+                        continue
 
             elif len(neighbors) == 1:
                 dt, _, v_neighbor = neighbors[0]
-                if dt <= GPS_SINGLE_NEIGHBOR_MAX_SEC and abs(raw - v_neighbor) > GPS_SPIKE_DELTA_KMH:
+                rate = abs(raw - v_neighbor) / max(dt, 0.5)
+                if (
+                    dt <= GPS_SINGLE_NEIGHBOR_MAX_SEC
+                    and abs(raw - v_neighbor) > GPS_SPIKE_DELTA_KMH
+                    and rate > GPS_ACCEL_MAX_KMH_PER_SEC
+                ):
                     ev_i.speed_anomaly = True
                     ev_i.speed_anomaly_reason = "accel_jump"
                     ev_i.speed_clean_kmh = round(v_neighbor, 1)
